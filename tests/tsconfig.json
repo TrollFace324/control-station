@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "module": "Node16",
+    "target": "ES2022",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "types": [],
+    "rootDir": "../src",
+    "outDir": "../.check/test-lib"
+  },
+  "include": ["../src/controller.ts", "../src/layout.ts", "../src/toolbar.ts", "../src/history.ts", "../src/connections/link.ts", "../src/profile.ts",
+    "../src/connections/demo.ts", "../src/wheels.ts", "../src/program/editing.ts", "../src/program/display.ts", "../src/program/scripts.ts", "../src/components/program/geometry.ts"]
+}

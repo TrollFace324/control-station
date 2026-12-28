@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Станция управления",
+    "slug": "control-station",
+    "version": "0.1.0",
+    "scheme": "controlstation",
+    "platforms": ["ios", "web"],
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "orientation": "default",
+    "ios": {
+      "supportsTablet": true,
+      "isTabletOnly": true,
+      "bundleIdentifier": "com.matvey.controlstation",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Станция соединяется с роботом и его камерой в локальной сети.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    },
+    "plugins": [
+      "expo-dev-client",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Для проверки видеомодуля можно вывести изображение с камеры iPad.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "react-native-ble-manager",
+        {
+          "bluetoothAlwaysPermission": "Станция подключается к контроллеру робота по Bluetooth LE."
+        }
+      ]
+    ],
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/icon.png"
+    }
+  }
+}

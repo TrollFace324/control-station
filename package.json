@@ -1,0 +1,46 @@
+{
+  "name": "control-station",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "buildFromSource": ["expo-camera"]
+      }
+    }
+  },
+  "scripts": {
+    "postinstall": "node scripts/fit-camera-ios.cjs",
+    "start": "expo start",
+    "web": "expo start --web --localhost",
+    "ipad": "expo start --dev-client",
+    "ios": "expo run:ios --device",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc -p tests/tsconfig.json && node --test tests/station.test.cjs tests/layout.test.cjs tests/motor-layout.test.cjs tests/chassis.test.cjs tests/devices.test.cjs tests/modules.test.cjs tests/programs.test.cjs tests/scripts.test.cjs tests/parallel-runtime.test.cjs tests/parallel-layout.test.cjs"
+  },
+  "dependencies": {
+    "@expo-google-fonts/manrope": "^0.4.3",
+    "@expo/metro-runtime": "~58.0.19",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "~58.1.5",
+    "expo-camera": "~58.0.15",
+    "expo-clipboard": "~58.0.4",
+    "expo-dev-client": "~58.0.23",
+    "expo-font": "~58.0.12",
+    "expo-status-bar": "~58.0.6",
+    "lucide-react-native": "^1.96.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-ble-manager": "14.1.0",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "~0.21.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  }
+}

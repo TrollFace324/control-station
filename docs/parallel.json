@@ -1,0 +1,380 @@
+{
+  "version": 2,
+  "devices": [
+    {
+      "id": "device-1",
+      "name": "Левый",
+      "port": "M1",
+      "kind": "dc",
+      "limit": 100,
+      "reverse": false
+    },
+    {
+      "id": "device-2",
+      "name": "Правый",
+      "port": "M2",
+      "kind": "dc",
+      "limit": 100,
+      "reverse": false
+    },
+    {
+      "id": "device-3",
+      "name": "Мотор 1",
+      "port": "B1",
+      "kind": "bldc",
+      "limit": 6000,
+      "reverse": false
+    },
+    {
+      "id": "device-4",
+      "name": "Мотор 2",
+      "port": "B2",
+      "kind": "bldc",
+      "limit": 6000,
+      "reverse": false
+    },
+    {
+      "id": "device-5",
+      "name": "Энкодер E1",
+      "port": "E1",
+      "kind": "encoder",
+      "motorId": "device-1"
+    },
+    {
+      "id": "device-6",
+      "name": "Энкодер E2",
+      "port": "E2",
+      "kind": "encoder",
+      "motorId": "device-2"
+    },
+    {
+      "id": "device-7",
+      "name": "Энкодер E3",
+      "port": "E3",
+      "kind": "encoder"
+    },
+    {
+      "id": "device-8",
+      "name": "Тестовый кадр",
+      "port": "CAM1",
+      "kind": "camera",
+      "source": "sample",
+      "facing": "back",
+      "url": "",
+      "refresh": 250
+    },
+    {
+      "id": "device-9",
+      "name": "Напряжение",
+      "port": "S1",
+      "kind": "sensor",
+      "unit": "В"
+    },
+    {
+      "id": "device-10",
+      "name": "Температура",
+      "port": "S2",
+      "kind": "sensor",
+      "unit": "°C"
+    },
+    {
+      "id": "device-11",
+      "name": "Расстояние",
+      "port": "S3",
+      "kind": "sensor",
+      "unit": "см"
+    }
+  ],
+  "modules": [
+    {
+      "id": "field",
+      "title": "Карта поля",
+      "span": 6,
+      "size": "normal",
+      "kind": "field",
+      "alliance": "blue",
+      "starts": {
+        "blue": {
+          "cell": "E2",
+          "heading": 225
+        },
+        "red": {
+          "cell": "B5",
+          "heading": 45
+        }
+      },
+      "odometry": {
+        "left": null,
+        "right": null,
+        "side": null,
+        "tile": 600,
+        "chassis": {
+          "shape": "cut",
+          "width": 300,
+          "length": 260,
+          "cells": [
+            "left",
+            "right",
+            "side"
+          ]
+        },
+        "leftFront": null,
+        "rightFront": null,
+        "leftRear": null,
+        "rightRear": null,
+        "track": 320,
+        "offset": 0,
+        "enabled": true,
+        "trail": true
+      },
+      "interactive": true,
+      "view": "plan",
+      "showTower": true,
+      "coordinates": true
+    },
+    {
+      "id": "camera",
+      "title": "Камера",
+      "span": 6,
+      "size": "normal",
+      "deviceId": "device-8",
+      "source": "sample",
+      "facing": "back",
+      "url": "",
+      "refresh": 250,
+      "kind": "camera",
+      "mirror": false,
+      "crosshair": true
+    },
+    {
+      "id": "cameraInfo",
+      "title": "Данные камеры",
+      "span": 6,
+      "size": "normal",
+      "deviceId": "device-8",
+      "kind": "cameraInfo",
+      "cameraId": "camera",
+      "properties": [
+        "source",
+        "resolution",
+        "state"
+      ]
+    },
+    {
+      "id": "dc",
+      "title": "Моторы",
+      "span": 4,
+      "size": "normal",
+      "kind": "dc",
+      "linked": false,
+      "motors": [
+        {
+          "deviceId": "device-1",
+          "name": "Левый",
+          "port": "M1",
+          "limit": 100,
+          "reverse": false,
+          "encoder": "E1"
+        },
+        {
+          "deviceId": "device-2",
+          "name": "Правый",
+          "port": "M2",
+          "limit": 100,
+          "reverse": false,
+          "encoder": "E2"
+        }
+      ]
+    },
+    {
+      "id": "bldc",
+      "title": "БЛДС-моторы",
+      "span": 4,
+      "size": "normal",
+      "kind": "bldc",
+      "linked": false,
+      "motors": [
+        {
+          "deviceId": "device-3",
+          "name": "Мотор 1",
+          "port": "B1",
+          "limit": 6000,
+          "reverse": false,
+          "encoder": ""
+        },
+        {
+          "deviceId": "device-4",
+          "name": "Мотор 2",
+          "port": "B2",
+          "limit": 6000,
+          "reverse": false,
+          "encoder": ""
+        }
+      ]
+    },
+    {
+      "id": "sensors",
+      "title": "Датчики",
+      "span": 4,
+      "size": "normal",
+      "kind": "sensors",
+      "meters": [
+        {
+          "deviceId": "device-9",
+          "source": "S1",
+          "name": "Напряжение",
+          "unit": "В",
+          "precision": 2,
+          "view": "line",
+          "min": 9,
+          "max": 13
+        },
+        {
+          "deviceId": "device-10",
+          "source": "S2",
+          "name": "Температура",
+          "unit": "°C",
+          "precision": 1,
+          "view": "line",
+          "min": 0,
+          "max": 80
+        },
+        {
+          "deviceId": "device-11",
+          "source": "S3",
+          "name": "Расстояние",
+          "unit": "см",
+          "precision": 1,
+          "view": "line",
+          "min": 0,
+          "max": 300
+        }
+      ]
+    },
+    {
+      "id": "program",
+      "title": "Автоматика",
+      "span": 4,
+      "size": "normal",
+      "kind": "program",
+      "programs": [
+        {
+          "id": "p1",
+          "title": "Два мотора",
+          "blocks": [
+            {
+              "id": "step1",
+              "op": "parallel",
+              "branches": [
+                [
+                  {
+                    "id": "step2",
+                    "deviceId": "device-1",
+                    "op": "dc",
+                    "value": 60,
+                    "seconds": 1.5,
+                    "ramp": 0
+                  },
+                  {
+                    "id": "step3",
+                    "op": "wait",
+                    "seconds": 0.5
+                  }
+                ],
+                [
+                  {
+                    "id": "step4",
+                    "deviceId": "device-2",
+                    "op": "dc",
+                    "value": -40,
+                    "seconds": 3,
+                    "ramp": 0
+                  }
+                ]
+              ]
+            },
+            {
+              "id": "step5",
+              "deviceId": "device-3",
+              "op": "bldc",
+              "value": 2400,
+              "seconds": 1,
+              "ramp": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "id": "main",
+      "title": "Пульт",
+      "cards": [
+        {
+          "id": "field",
+          "span": 6,
+          "size": "normal"
+        },
+        {
+          "id": "camera",
+          "span": 6,
+          "size": "normal"
+        },
+        {
+          "id": "cameraInfo",
+          "span": 6,
+          "size": "normal"
+        },
+        {
+          "id": "dc",
+          "span": 4,
+          "size": "normal"
+        },
+        {
+          "id": "bldc",
+          "span": 4,
+          "size": "normal"
+        },
+        {
+          "id": "sensors",
+          "span": 4,
+          "size": "normal"
+        },
+        {
+          "id": "program",
+          "span": 4,
+          "size": "normal"
+        }
+      ]
+    },
+    {
+      "id": "map",
+      "title": "Поле",
+      "cards": [
+        {
+          "id": "field",
+          "span": 12,
+          "size": "normal"
+        }
+      ]
+    },
+    {
+      "id": "video",
+      "title": "Камера",
+      "cards": [
+        {
+          "id": "camera",
+          "span": 12,
+          "size": "large"
+        },
+        {
+          "id": "cameraInfo",
+          "span": 12,
+          "size": "compact"
+        }
+      ]
+    }
+  ],
+  "active": "main"
+}
