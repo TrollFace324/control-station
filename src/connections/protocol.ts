@@ -1,8 +1,10 @@
 import type { Board, Values } from '../model';
 import { isMotors, validDevicePort } from '../model';
+import { isButtonId } from '../buttons';
 import { outputs, type Sample } from '../simulation';
 
 export type LinkKind = 'Wi-Fi' | 'BLE';
+export const commandFreshnessMs = 700;
 export interface Link {
   kind: LinkKind;
   name: string;
@@ -35,6 +37,9 @@ export function parsePacket(text: string): Sample | null {
     if (![encoders, sensors, rpm, camera].some(o => Object.keys(o).length)) return null;
     return { encoders, sensors, rpm, camera };
   } catch { return null; }
+}
+export function buttonPacket(id: string) {
+  return isButtonId(id) ? JSON.stringify({ type: 'button', id }) : undefined;
 }
 export function drivePacket(board: Board, commands: Values, stopped: boolean) {
   const values = outputs(board, stopped ? {} : commands);

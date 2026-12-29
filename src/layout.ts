@@ -1,4 +1,5 @@
 import { clamp, type Board } from './model';
+import { buttonGrid } from './buttonLayout';
 import { cardSize, plans, programGrid, quality } from './planning';
 import { motorGrid } from './motorLayout';
 import { relocate, split, sum, validPlan, type Arrangement, type Axis, type Plan, type Side } from './tiling';
@@ -80,8 +81,9 @@ function place(plan: Plan, sizes: ReturnType<typeof cardSize>[], width: number, 
   function fill(node: Plan, size: Measured, safe: Measured, box: Box, path: string): Plan {
     if (typeof node === 'number') {
       boxes[node] = box;
-      const { programCount: count, controls } = sizes[node]!;
-      scales[node] = count ? programGrid(count, box.width, box.height).scale
+      const { buttonCount, programCount, controls } = sizes[node]!;
+      scales[node] = buttonCount ? buttonGrid(buttonCount, box.width, box.height).scale
+        : programCount ? programGrid(programCount, box.width, box.height).scale
         : controls ? motorGrid(controls, box.width, box.height).scale
         : Math.min(1, box.width / size.width, box.height / size.height);
       return node;

@@ -1,10 +1,11 @@
 import { allSlots, chassisIssue, defaultChassis, installed, standardSlots, type Chassis, type WheelSlot } from './chassis';
+import { buttonIssue, copyButtons, newButton } from './buttons';
 import type { Block } from './program/blocks';
 export type { WheelSlot } from './chassis';
 
 export type Alliance = 'red' | 'blue';
 export type DriveKind = 'dc' | 'bldc';
-export type Kind = DriveKind | 'sensors' | 'camera' | 'cameraInfo' | 'field' | 'servo' | 'program';
+export type Kind = DriveKind | 'sensors' | 'camera' | 'cameraInfo' | 'field' | 'servo' | 'buttons' | 'program';
 export type CameraSource = 'sample' | 'device' | 'url';
 export type CameraProperty = 'source' | 'resolution' | 'state' | 'fps' | 'delay';
 export type Span = 4 | 6 | 8 | 12;
@@ -39,6 +40,13 @@ export interface Servos extends Base {
 }
 export interface ProgramScript { id: string; title: string; blocks: Block[] }
 export interface Program extends Base { kind: 'program'; programs: ProgramScript[] }
+export interface CommandButton { id: string; title: string }
+export interface ButtonModule extends Base {
+  kind: 'buttons';
+  buttons: CommandButton[];
+  // Retained only when opening a project that used the old block editor.
+  archivedPrograms?: ProgramScript[];
+}
 export interface Meter {
   deviceId?: string;
   // Kept as "source" in v2 profiles. The editor works with device ports.
@@ -95,7 +103,7 @@ export interface Field extends Base {
   showTower: boolean;
   coordinates: boolean;
 }
-export type Module = Motors | Sensors | Camera | CameraInfo | Field | Servos | Program;
+export type Module = Motors | Sensors | Camera | CameraInfo | Field | Servos | ButtonModule | Program;
 export type Board = Module[];
 export type Values = Record<string, number>;
 export const encoders = Array.from({ length: 8 }, (_, i) => 'E' + (i + 1));
@@ -149,7 +157,7 @@ export function cellAlliance(cell: string): Alliance | undefined {
 export const labels: Record<Kind, string> = {
   field: 'Карта поля', dc: 'Моторы', bldc: 'БЛДС-моторы',
   sensors: 'Датчики', camera: 'Камера', cameraInfo: 'Данные камеры',
-  servo: 'Сервоприводы', program: 'Функциональный модуль',
+  servo: 'Сервоприводы', buttons: 'Функциональный модуль', program: 'Функциональный модуль',
 };
 export const cameraFields: Record<CameraProperty, string> = {
   source: 'Источник', resolution: 'Разрешение', state: 'Состояние', fps: 'Частота', delay: 'Задержка',
@@ -269,7 +277,9 @@ export function copyModule(source: Module, board: Board): Module {
   // keeping their references to the same connected devices.
   const copy: Module = JSON.parse(JSON.stringify(source));
   const title = source.title.replace(/ \d+$/, '') || source.title;
-  return { ...copy, ...moduleIdentity(source.kind, board, title) };
+  const identity = moduleIdentity(source.kind, board, title);
+  if (copy.kind === 'buttons') return copyButtons(copy, board, identity);
+  return { ...copy, ...identity };
 }
 // Orientation follows a device within one card, even when its port or order changes.
 export function withServoOutputs(m: Servos, deviceIds: string[], verticalIds?: string[]): Servos {
@@ -285,6 +295,7 @@ export function makeModule(kind: Kind, board: Board = []): Module {
   const base = { ...identity, span: 4, size: 'normal' } as const;
   switch (kind) {
     case 'servo': return { ...base, kind, deviceIds: [] };
+    case 'buttons': return { ...base, kind, buttons: [newButton(board, [])] };
     case 'program': return { ...base, kind, programs: [{ id: 'p1', title: 'Программа 1', blocks: [] }] };
     case 'field': return { ...fieldDefaults(), ...identity };
     case 'camera': return { ...base, kind, span: 6, source: 'sample', facing: 'back', url: '', crosshair: true, mirror: false, refresh: 250 };
@@ -302,8 +313,9 @@ export function makeModule(kind: Kind, board: Board = []): Module {
     }
   }
 }
-const initialKinds: Kind[] = ['field', 'camera', 'cameraInfo', 'dc', 'bldc', 'sensors'];
-export const kinds: Kind[] = [...initialKinds, 'servo', 'program'];
+type GalleryKind = Exclude<Kind, 'program'>;
+const initialKinds: GalleryKind[] = ['field', 'camera', 'cameraInfo', 'dc', 'bldc', 'sensors'];
+export const kinds: GalleryKind[] = [...initialKinds, 'servo', 'buttons'];
 export const defaultBoard = (): Board => initialKinds.map(k => makeModule(k));
 export const isMotors = (m: Module): m is Motors => m.kind === 'dc' || m.kind === 'bldc';
 export const isField = (m: Module): m is Field => m.kind === 'field';
@@ -346,6 +358,7 @@ export function programNameIssue(scripts: ProgramScript[], script: ProgramScript
 }
 export function validateModule(m: Module): string | undefined {
   if (!m.title.trim()) return 'Укажите название модуля.';
+  if (m.kind === 'buttons') return buttonIssue(m.buttons);
   if (m.kind === 'servo') {
     if (!m.deviceIds.length) return 'Выберите хотя бы один сервопривод.';
     const selected = new Set(m.deviceIds);
@@ -415,8 +428,13 @@ export function boardIssue(board: Board): string | undefined {
       local.add(port);
     }
   }
+  const commandIds = new Set<string>();
   for (const m of board) {
     const issue = validateModule(m);
     if (issue) return m.title + ' · ' + issue;
+    if (m.kind === 'buttons') for (const button of m.buttons) {
+      if (commandIds.has(button.id)) return 'ID кнопки ' + button.id + ' уже используется в другом модуле.';
+      commandIds.add(button.id);
+    }
   }
 }

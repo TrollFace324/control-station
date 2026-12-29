@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { PanResponder, Platform, Text, View, type ViewProps } from 'react-native';
-import { Aperture, Blocks, Cctv, Cpu, Fan, GripVertical, Map, RadioTower, Rotate3D, Settings2, Video, type LucideIcon } from 'lucide-react-native';
+import { Aperture, Blocks, Cctv, Cpu, Fan, GripVertical, Map, MousePointerClick, RadioTower, Rotate3D, Settings2, Video, type LucideIcon } from 'lucide-react-native';
 import { c, IconButton, ui } from '../ui';
 import type { Kind, Module } from '../model';
 
 export const icons: Record<Kind, LucideIcon> = {
   field: Map, camera: Video, cameraInfo: Cctv, dc: Cpu, bldc: Fan, sensors: RadioTower,
-  servo: Rotate3D, program: Blocks,
+  servo: Rotate3D, buttons: MousePointerClick, program: Blocks,
 };
 export const moduleColors: Record<Kind, string> = {
   field: c.accent, camera: c.blue, cameraInfo: c.blue, dc: c.green, bldc: c.green, sensors: c.purple,
-  servo: c.cyan, program: c.accent,
+  servo: c.cyan, buttons: c.accent, program: c.accent,
 };
 
 export function ModuleIcon({ kind, size = 34, icon }: { kind: Kind; size?: number; icon?: LucideIcon }) {
@@ -24,7 +24,7 @@ export function ModuleIcon({ kind, size = 34, icon }: { kind: Kind; size?: numbe
 export type DragPhase = 'start' | 'move' | 'finish' | 'cancel';
 export interface EditActions {
   configure: () => void;
-  configureProgram?: (programId: string) => void;
+  configureButton?: (buttonId: string) => void;
   drag: (phase: DragPhase, pageX: number, pageY: number) => 'tap' | undefined;
   held?: boolean;
 }

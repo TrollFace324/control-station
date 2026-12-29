@@ -1,6 +1,7 @@
 import { allPorts, clamp, encoders, isField, isMotors, mountedPorts, rpmSource, sensorSource, simulatorPorts, validDevicePort,
   type Board, type Motor, type Motors, type Values, type Odometry, type Wheel } from './model';
 import { axle, hasPair, installed } from './chassis';
+import { isButtonId } from './buttons';
 import { availableDrives, driveOutput, isDrive, isEncoder, isServo, type Device, type ServoDevice } from './devices';
 export const zeros = (keys: string[]) => Object.fromEntries(keys.map(k => [k, 0])) as Values;
 export const neutral = (board: Board) => zeros([
@@ -80,6 +81,13 @@ export class Simulator {
   private axes = new Map<string, ServoMotion>();
   constructor(public devices?: Device[]) {
     if (devices) this.configure(devices);
+  }
+  // The simulator accepts the same event as firmware. Device actions belong to the robot.
+  receiveButton(raw: string): string | undefined {
+    try {
+      const event = JSON.parse(raw);
+      if (event?.type === 'button' && typeof event.id === 'string' && isButtonId(event.id)) return event.id;
+    } catch { /* Ignore malformed frames. */ }
   }
   servo(id: string) { return this.axes.get(id); }
   neutral(board: Board) { return neutral(this.drives ?? board); }

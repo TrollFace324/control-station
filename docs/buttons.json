@@ -1,0 +1,136 @@
+{
+  "version": 2,
+  "devices": [
+    {
+      "id": "device-1",
+      "name": "Левый",
+      "port": "M1",
+      "kind": "dc",
+      "limit": 100,
+      "reverse": false
+    },
+    {
+      "id": "device-2",
+      "name": "Правый",
+      "port": "M2",
+      "kind": "dc",
+      "limit": 100,
+      "reverse": false
+    },
+    {
+      "id": "device-5",
+      "name": "Энкодер E1",
+      "port": "E1",
+      "kind": "encoder",
+      "motorId": "device-1"
+    },
+    {
+      "id": "device-6",
+      "name": "Энкодер E2",
+      "port": "E2",
+      "kind": "encoder",
+      "motorId": "device-2"
+    },
+    {
+      "id": "device-8",
+      "name": "Тестовый кадр",
+      "port": "CAM1",
+      "kind": "camera",
+      "source": "sample",
+      "facing": "back",
+      "url": "",
+      "refresh": 250
+    }
+  ],
+  "modules": [
+    {
+      "id": "camera",
+      "title": "Камера",
+      "span": 6,
+      "size": "normal",
+      "deviceId": "device-8",
+      "source": "sample",
+      "facing": "back",
+      "url": "",
+      "refresh": 250,
+      "kind": "camera",
+      "mirror": false,
+      "crosshair": true
+    },
+    {
+      "id": "dc",
+      "title": "Моторы",
+      "span": 4,
+      "size": "normal",
+      "kind": "dc",
+      "linked": false,
+      "motors": [
+        {
+          "deviceId": "device-1",
+          "port": "M1",
+          "name": "Левый",
+          "limit": 100,
+          "reverse": false,
+          "encoder": "E1"
+        },
+        {
+          "deviceId": "device-2",
+          "port": "M2",
+          "name": "Правый",
+          "limit": 100,
+          "reverse": false,
+          "encoder": "E2"
+        }
+      ]
+    },
+    {
+      "id": "buttons",
+      "title": "Команды робота",
+      "span": 4,
+      "size": "normal",
+      "kind": "buttons",
+      "buttons": [
+        {
+          "id": "BTN-0123456789",
+          "title": "Зажать"
+        },
+        {
+          "id": "BTN-2HL7P6F8XA",
+          "title": "Отпустить"
+        },
+        {
+          "id": "BTN-8D4M3W78UC",
+          "title": "Поднять"
+        },
+        {
+          "id": "BTN-7UZT3C5LHB",
+          "title": "Опустить"
+        }
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "id": "main",
+      "title": "Пульт",
+      "cards": [
+        {
+          "id": "camera",
+          "span": 6,
+          "size": "normal"
+        },
+        {
+          "id": "dc",
+          "span": 4,
+          "size": "normal"
+        },
+        {
+          "id": "buttons",
+          "span": 4,
+          "size": "normal"
+        }
+      ]
+    }
+  ],
+  "active": "main"
+}

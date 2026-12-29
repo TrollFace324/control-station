@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { type ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, type ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { Check, ChevronDown, ChevronUp, PencilRuler, Plus, SlidersHorizontal, SlidersVertical, Trash2 } from 'lucide-react-native';
 import { boardIssue, cameraFields, cameraSources, cleanMeter, cleanWheels, format, isMotors, labels, meterPort,
   motorsPerGroup, replaceModule, validateModule, withServoOutputs, type Board, type Camera, type CameraInfo, type CameraProperty,
@@ -10,7 +10,7 @@ import { DeviceIcon, DeviceSearch, matchesSearch } from './DeviceList';
 import { Action, Button, c, ChoiceList, Dialog, IconButton, Input, NumberInput, Row, Segments, Toggle, ui } from '../ui';
 import { MapEditor, type MapTab } from './MapEditor';
 import { ChassisEditor } from './ChassisEditor';
-import { ProgramEditor } from './program/ProgramEditor';
+import { ButtonEditor } from './ButtonEditor';
 import type { Workspace } from '../sections';
 
 const directions = [
@@ -301,14 +301,10 @@ function InfoEditor({ info: m, change, board, devices }: { board: Board; devices
   </>;
 }
 type SettingsProps = {
-  programId?: string; encoders?: boolean;
+  buttonId?: string; encoders?: boolean;
   panel: Workspace; initial: Module; save: (m: Module, target: string) => void; close: () => void; remove: () => void; adding?: boolean;
 };
-export function Settings(props: SettingsProps) {
-  return props.initial.kind === 'program' ? <ProgramEditor {...props} initial={props.initial} /> : <ModuleSettings {...props} />;
-}
-
-function ModuleSettings({ panel, initial, save, close, remove, adding, encoders }: SettingsProps) {
+export function Settings({ panel, initial, save, close, remove, adding, buttonId, encoders }: SettingsProps) {
   const board = panel.modules;
   const devices = panel.devices ?? [];
   const scroll = useRef<ScrollHandle>(null);
@@ -324,6 +320,8 @@ function ModuleSettings({ panel, initial, save, close, remove, adding, encoders 
       cleaned = { ...m, motors: m.motors.map(d => ({ ...d, name: d.name.trim(), port: d.port.trim() })) };
     } else if (m.kind === 'sensors') {
       cleaned = { ...m, meters: m.meters.map(d => cleanMeter(d, board)) };
+    } else if (m.kind === 'buttons') {
+      cleaned = { ...m, buttons: m.buttons.map(b => ({ ...b, title: b.title.trim() })) };
     } else if (m.kind === 'field') {
       cleaned = { ...m, odometry: cleanWheels(m.odometry) };
     }
@@ -334,8 +332,11 @@ function ModuleSettings({ panel, initial, save, close, remove, adding, encoders 
     : validateModule(m) ?? boardIssue(adding ? [...board, m] : replaceModule(board, m));
   const { width } = useWindowDimensions();
   const canDesign = m.kind === 'field' && mapTab === 'od';
+  // React Native Web also dismisses the keyboard on programmatic scrollTo.
+  const keepFocus = m.kind === 'buttons' && Platform.OS === 'web';
   const settings = (openDesign?: () => void) => <Dialog width={m.kind === 'field' ? 748 : 645} scrollEnabled={!movingWheel} scrollRef={scroll} compactBody
-    title={canDesign && width < 525 ? (width < 370 ? 'Карта' : 'Карта поля') : m.kind === 'servo' && width < 390 ? labels[m.kind] :
+    keyboardDismissMode={keepFocus ? 'none' : 'on-drag'}
+    title={canDesign && width < 525 ? (width < 370 ? 'Карта' : 'Карта поля') : (m.kind === 'servo' && width < 390) || (m.kind === 'buttons' && width < 500) ? labels[m.kind] :
       (adding ? 'Новый модуль · ' : 'Настройки · ') + labels[m.kind]} onClose={close}
     header={canDesign && openDesign && <Action label="Изменить схему" onPress={openDesign}
       style={[ui.row, { backgroundColor: c.tint, paddingHorizontal: 12, minHeight: 36, borderRadius: 9 }]}>
@@ -363,6 +364,7 @@ function ModuleSettings({ panel, initial, save, close, remove, adding, encoders 
       'Настройки также изменятся в других разделах – ' + shared.map(s => s.title).join(', ') + '.'}</Text>}
     {m.kind !== 'field' && <View style={ui.separator} />}
     {(isMotors(m) || m.kind === 'servo') && <DrivesEditor devices={devices} group={m} board={board} change={change} />}
+    {m.kind === 'buttons' && <ButtonEditor group={m} board={board} change={change} scroll={scroll} buttonId={buttonId} />}
     {m.kind === 'sensors' && <MetersEditor group={m} devices={devices} change={change} scroll={scroll} />}
     {m.kind === 'camera' && <CameraEditor devices={devices} camera={m} change={change} />}
     {m.kind === 'cameraInfo' && <InfoEditor devices={devices} board={board} info={m} change={change} />}

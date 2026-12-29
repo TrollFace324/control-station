@@ -22,11 +22,12 @@ const byId = (panel, id) => panel.modules.find(m => m.id === id);
 const addCopy = (p, id) => putModule(p, copyModule(byId(p, id), p.modules));
 const round = p => readProfile(exportProfile(p));
 const withBlocks = (m, blocks) => ({ ...m, programs: [{ ...m.programs[0], blocks }, ...m.programs.slice(1)] });
-const allKinds = () => {
+const allKinds = (functional = 'program') => {
   let panel = demo();
   const servo = suggestDevice(panel.devices, 'servo');
   panel = putDevice(panel, servo);
   panel = putModule(panel, { ...makeModule('servo'), deviceIds: [servo.id] });
+  if (functional === 'buttons') return putModule(panel, makeModule('buttons'));
   return putModule(panel, withBlocks(makeModule('program'), [
     { id: 'step1', op: 'servo', deviceId: servo.id, angle: 45, speed: 90, wait: true },
   ]));
@@ -122,7 +123,7 @@ test('all scripts retain nested bindings on rename and keep commands when a devi
 });
 
 test('each module kind can be added repeatedly, retains its own title, and reuses a free ID', () => {
-  const panel = allKinds();
+  const panel = allKinds('buttons');
   for (const kind of kinds) {
     const second = newOutput(kind, panel.modules, panel.devices);
     assert.equal(second.id, kind + '-2');
@@ -142,7 +143,7 @@ test('each module kind can be added repeatedly, retains its own title, and reuse
 });
 
 test('large mixed dashboards persist and fit in a single viewport in either orientation', () => {
-  let panel = allKinds();
+  let panel = allKinds('buttons');
   for (let n = 1; n < 60; n++) for (const kind of kinds) panel = addCopy(panel, kind);
   const board = screenBoard(round(panel));
   assert.equal(board.length, 60 * kinds.length);

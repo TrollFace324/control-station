@@ -5,6 +5,7 @@ import { boardIssue, cellAlliance, cleanMeter, defaultStartCell, motorsPerGroup,
 import { sectionIssue, singleSection, type Workspace } from './sections';
 import { validPlan, type Plan } from './tiling';
 import { readConnections, withDevices } from './devices';
+import { isButtonId, upgradeButtons } from './buttons';
 import { comparisons, maxDepth, type Block } from './program/blocks';
 
 const whole = (min: number, max: number) => z.int().min(min).max(max);
@@ -103,7 +104,12 @@ function validTree(value: unknown) {
 // A block ID belongs to one script. Copies and sibling scripts may reuse it.
 const script = z.object({ id: base.id, title: base.title, blocks: z.custom<unknown[]>(validTree).pipe(z.array(block).min(1)) });
 const program = z.object({ ...base, kind: z.literal('program'), programs: z.array(script).min(1) });
-const moduleSchema = z.discriminatedUnion('kind', [field, motors('dc'), motors('bldc'), sensors, camera, info, servo, program]);
+const buttons = z.object({
+  ...base, kind: z.literal('buttons'),
+  buttons: z.array(z.object({ id: z.string().refine(isButtonId), title: base.title })).min(1),
+  archivedPrograms: z.array(script).optional(),
+});
+const moduleSchema = z.discriminatedUnion('kind', [field, motors('dc'), motors('bldc'), sensors, camera, info, servo, buttons, program]);
 const schema = z.array(z.preprocess(value => {
   // The original functional module held a single script directly on the card.
   if (value && typeof value === 'object' && 'kind' in value && value.kind === 'program' &&
@@ -170,7 +176,11 @@ export function readWorkspace(value: unknown): Workspace {
   return panel;
 }
 export function readStation(value: unknown): Workspace {
-  return withDevices(readWorkspace(value));
+  return withDevices(typeof value === 'string' ? readProfile(value) : readWorkspace(value));
+}
+// The low-level readers preserve older files. Only button modules reach the live station.
+export function openStation(value: unknown): Workspace {
+  return upgradeButtons(readStation(value));
 }
 export function readProfile(text: string): Workspace {
   let config;

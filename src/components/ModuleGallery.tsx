@@ -6,7 +6,7 @@ import { isCamera, isReading, newOutput, type Device, type DeviceKind } from '..
 import { Action, Button, c, Dialog, Input, Segments, ui } from '../ui';
 import { icons, ModuleIcon } from './Panel';
 
-const descriptions: Record<Kind, string> = {
+const descriptions: Record<typeof kinds[number], string> = {
   field: 'Старт, позиция и след робота',
   dc: 'Мощность и направление',
   bldc: 'Скорость в оборотах в минуту',
@@ -14,7 +14,7 @@ const descriptions: Record<Kind, string> = {
   camera: 'Видео или тестовый кадр',
   cameraInfo: 'Состояние и параметры видео',
   servo: 'Угол и положение привода',
-  program: 'Запуск программ из блоков',
+  buttons: 'Кнопки команд с уникальными ID',
 };
 function requiresDevice(kind: Kind, devices: Device[]): { kind: DeviceKind; title: string } | undefined {
   if ((kind === 'dc' || kind === 'bldc') && !devices.some(d => d.kind === kind)) {
@@ -28,6 +28,7 @@ function requiresDevice(kind: Kind, devices: Device[]): { kind: DeviceKind; titl
 }
 
 function summary(m: Module, devices: Device[]) {
+  if (m.kind === 'buttons') return m.buttons.map(b => b.title).join(' · ');
   if (m.kind === 'program') return m.programs.map(script => script.title).join(' · ');
   if (m.kind === 'servo') {
     const ids = new Set(m.deviceIds);
@@ -52,13 +53,14 @@ function ModuleList({ board, devices, action, choose }: ModuleListProps) {
   const words = query.trim().toLowerCase().split(/\s+/);
   const options = board.map(m => ({ m, detail: summary(m, devices) }))
     .filter(({ m, detail }) => {
-      const row = [m.title, labels[m.kind], detail].join(' ').toLowerCase();
+      const ids = m.kind === 'buttons' ? m.buttons.map(b => b.id).join(' ') : '';
+      const row = [m.title, labels[m.kind], detail, ids].join(' ').toLowerCase();
       return words.every(word => row.includes(word));
     });
   const ButtonIcon = action === 'Копировать' ? Copy : action === 'Настроить' ? Settings2 : Expand;
   return <>
-    {(board.length > 8 || board.some(m => m.kind === 'program')) &&
-      <Input label="Найти модуль" value={query} placeholder="Название модуля, программы или порт" onChangeText={setQuery} />}
+    {(board.length > 8 || board.some(m => m.kind === 'buttons')) &&
+      <Input label="Найти модуль" value={query} placeholder="Название модуля, кнопки, ID или порт" onChangeText={setQuery} />}
     <View style={{ gap: 8 }}>
       {options.map(({ m, detail }) => {
         return <Action key={m.id} label={action + ' · ' + m.title} onPress={() => choose(m)}
@@ -66,12 +68,12 @@ function ModuleList({ board, devices, action, choose }: ModuleListProps) {
           <ModuleIcon kind={m.kind} />
           <View style={[ui.grow, { gap: 2 }]}>
             <Text style={ui.label} numberOfLines={2}>{m.title}</Text>
-            <Text style={ui.small} numberOfLines={m.kind === 'program' ? 2 : 1}>{detail}</Text>
+            <Text style={ui.small} numberOfLines={m.kind === 'buttons' ? 2 : 1}>{detail}</Text>
           </View>
           <ButtonIcon size={17} color={c.muted} />
         </Action>;
       })}
-      {!options.length && <Text style={ui.small}>Модули не найдены. Проверьте название или порт.</Text>}
+      {!options.length && <Text style={ui.small}>Модули не найдены. Проверьте название, ID или порт.</Text>}
     </View>
   </>;
 }
@@ -97,7 +99,7 @@ export function Gallery({ board, visible, add, reuse, close, devices, openDevice
       { value: 'new', title: 'Новый модуль', icon: Plus }, { value: 'copy', title: 'Создать копию', icon: Copy },
     ]} />}
     {copies ? <>
-      <Text style={ui.small}>Выберите модуль. У копии будут свои настройки и те же подключённые устройства.</Text>
+      <Text style={ui.small}>У копии будут свои настройки и те же подключённые устройства. Кнопки получат новые ID.</Text>
       <ModuleList board={[...visible, ...others]} devices={devices} action="Копировать" choose={m => add(copyModule(m, board))} />
     </> : <>
       <View style={[ui.row, ui.wrap, { gap: small ? 8 : 10, alignItems: 'stretch' }]}>

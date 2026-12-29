@@ -1,4 +1,4 @@
-import { parsePacket, type Link, type LinkKind, type Uuids } from './protocol';
+import { commandFreshnessMs, parsePacket, type Link, type LinkKind, type Uuids } from './protocol';
 import type { Sample } from '../simulation';
 
 export interface Session { link: Link; first: Sample }
@@ -114,21 +114,52 @@ export function lines(receive: Sink['receive']) {
     }
   };
 }
-// One in-flight command plus the newest desired value. Never replay a queue of old speeds.
+// Both BLE clients share one writer. Speeds are replaceable, individual taps are not.
 export function writer(write: (bytes: Uint8Array) => Promise<void>, sink: Sink) {
-  let busy = false;
-  let queued = '';
+  let busy = false, lastWasButton = false;
+  let drive = '', stop = '';
+  const buttons: { raw: string; at: number }[] = [];
+  function next() {
+    if (stop) {
+      const raw = stop;
+      stop = '';
+      return raw;
+    }
+    // Alternate when both are pending so bursts cannot starve the drive heartbeat.
+    if (buttons.length && (!drive || !lastWasButton)) {
+      const button = buttons.shift()!;
+      if (Date.now() - button.at > commandFreshnessMs) throw new Error('Команда устарела.');
+      lastWasButton = true;
+      return button.raw;
+    }
+    const raw = drive;
+    drive = '';
+    lastWasButton = false;
+    return raw;
+  }
   async function send() {
     busy = true;
     try {
-      while (queued && !sink.closed()) {
-        const raw = queued;
-        queued = '';
+      while (!sink.closed() && (stop || drive || buttons.length)) {
+        const raw = next();
         const data = Uint8Array.from((raw + '\n').split('').map(ch => ch.charCodeAt(0)));
         await write(data);
       }
     } catch { sink.fail('Не удалось записать команду BLE.'); }
     finally { busy = false; }
   }
-  return (raw: string) => { queued = raw; if (!busy) void send(); };
+  return (raw: string) => {
+    if (sink.closed()) throw new Error('Канал команд BLE закрыт.');
+    const type = raw.startsWith('{') ? JSON.parse(raw).type : raw;
+    if (type === 'stop') {
+      buttons.length = 0;
+      drive = '';
+      stop = raw;
+    } else if (type === 'button') {
+      const at = Date.now();
+      if (buttons[0] && at - buttons[0].at > commandFreshnessMs) throw new Error('Очередь команд BLE устарела.');
+      buttons.push({ raw, at });
+    } else drive = raw;
+    if (!busy) void send();
+  };
 }

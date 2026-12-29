@@ -17,7 +17,7 @@
     "ipad": "expo start --dev-client",
     "ios": "expo run:ios --device",
     "typecheck": "tsc --noEmit",
-    "test": "tsc -p tests/tsconfig.json && node --test tests/station.test.cjs tests/layout.test.cjs tests/motor-layout.test.cjs tests/chassis.test.cjs tests/devices.test.cjs tests/modules.test.cjs tests/programs.test.cjs tests/scripts.test.cjs tests/parallel-runtime.test.cjs tests/parallel-layout.test.cjs"
+    "test": "tsc -p tests/tsconfig.json && node --test tests/station.test.cjs tests/layout.test.cjs tests/motor-layout.test.cjs tests/chassis.test.cjs tests/devices.test.cjs tests/modules.test.cjs tests/programs.test.cjs tests/scripts.test.cjs tests/parallel-runtime.test.cjs tests/parallel-layout.test.cjs tests/buttons.test.cjs tests/button-layout.test.cjs tests/button-transport.test.cjs"
   },
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.3",

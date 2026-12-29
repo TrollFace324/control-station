@@ -4,7 +4,6 @@ import { Check, Plug, Unplug } from 'lucide-react-native';
 import { cameraSources, devicePortLength, validDevicePort, type CameraSource } from '../model';
 import { deviceIssue, deviceKinds, deviceModules, deviceNames, disconnectDevice, isDrive, isEncoder, portLabel, putDevice,
   suggestDevice, type CameraDevice, type Device, type DeviceKind, type EncoderDevice } from '../devices';
-import { issueForBlock, walk } from '../program/blocks';
 import type { Workspace } from '../sections';
 import { Action, Button, c, ChoiceList, Dialog, Input, NumberInput, Row, Segments, ui } from '../ui';
 import { DeviceIcon, deviceIcons } from './DeviceList';
@@ -70,9 +69,6 @@ export function DeviceDialog({ panel, initial, save, close }: {
   const portInvalid = !validDevicePort(d.port) || ((adding || d.port.trim() !== initial.port)
     && devices.some(x => x.id !== d.id && x.port === d.port.trim()));
   const badRange = d.kind === 'servo' && d.max <= d.min;
-  const affected = d.kind === 'servo' && !issue ? used.flatMap(m => m.kind === 'program' ? m.programs
-    .filter(script => [...walk(script.blocks)].some(b => b.op === 'servo' && b.deviceId === d.id && issueForBlock(b, d)))
-    .map(script => m.title === script.title ? script.title : m.title + ' · ' + script.title) : []) : [];
   return <Dialog title={adding ? 'Подключить устройство' : 'Настройки устройства'} width={650} onClose={close} compactBody
     footer={<>
       {issue && <Text accessibilityLiveRegion="polite" style={[ui.error, { width: '100%' }]}>{issue}</Text>}
@@ -135,10 +131,7 @@ export function DeviceDialog({ panel, initial, save, close }: {
         <ServoInput label="Скорость, °/с" value={d.speed} invalid={!(d.speed >= 1 && d.speed <= 3600)}
           onChange={speed => change({ ...d, speed })} />
       </Row>
-      <Text style={ui.small}>Используйте целые числа. Угол от 0 до 360°, скорость от 1 до 3.600 °/с. В программе можно задать скорость каждого поворота.</Text>
-      {!!affected.length && <Text style={[ui.small, { color: c.accent }]}>
-        Угол поворота в «{affected.join('», «')}» выходит за диапазон {d.min}–{d.max}°. Для запуска измените угол в программе или расширьте диапазон.
-      </Text>}
+      <Text style={ui.small}>Используйте целые числа. Угол от 0 до 360°, скорость от 1 до 3.600 °/с.</Text>
     </>}
     {d.kind === 'encoder' && <EncoderConnection item={d} change={change} devices={devices} />}
     {d.kind === 'camera' && <VideoConnection item={d} change={change} />}

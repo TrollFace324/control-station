@@ -2,7 +2,7 @@ import { cellAlliance, getField, isField, isMotors, replaceModule, setStartCell,
 import { advanceTrack, isTracking, resetTrack, sameTrackingSetup, type Track } from './odometry';
 import { addHistory, setMotor, Simulator, type History, type Sample } from './simulation';
 import { programKey, ProgramEngine, type Progress } from './program/runtime';
-import { drivePacket, type Link } from './connections/protocol';
+import { buttonPacket, commandFreshnessMs, drivePacket, type Link } from './connections/protocol';
 import { robotLinksEnabled } from './features';
 import type { Device } from './devices';
 
@@ -19,6 +19,7 @@ export interface State {
   armed: boolean;
   link?: Link;
   fault?: string;
+  lastButton?: { id: string; sequence: number; simulated: boolean };
 }
 const linksFor = (board: Board) => Object.fromEntries(board.filter(isMotors).map(g => [g.id, g.linked]));
 
@@ -38,6 +39,7 @@ export class Controller {
   private lastTick?: number;
   private lastHistory = 0;
   private lastPacket = 0;
+  private buttonSequence = 0;
   private editing = false;
   private savingStart = false;
   constructor(private board: Board, private readonly allowRobot = robotLinksEnabled, devices?: Device[]) {
@@ -102,6 +104,23 @@ export class Controller {
   private publish(commands: Values) {
     this.apply({ commands, ...this.engine.snapshot(), data: this.simulator.read(this.board, commands, 0) });
   }
+  // True means accepted locally, not acknowledged by a robot. Never replay taps in tick().
+  sendButton = (moduleId: string, buttonId: string): boolean => {
+    const { link, armed, stop, fault } = this.state;
+    if (this.editing || this.savingStart || stop || fault !== undefined) return false;
+    const group = this.board.find(item => item.id === moduleId);
+    if (group?.kind !== 'buttons' || !group.buttons.some(button => button.id === buttonId)) return false;
+    const raw = buttonPacket(buttonId);
+    if (!raw) return false;
+    if (link) {
+      if (!armed || !link.canWrite || Date.now() - this.lastPacket > commandFreshnessMs) return false;
+      try { link.send(raw); }
+      catch { this.disconnect('Не удалось передать команду кнопки.'); return false; }
+      if (this.state.link !== link || !this.state.armed) return false;
+    } else if (this.simulator.receiveButton(raw) !== buttonId) return false;
+    this.apply({ lastButton: { id: buttonId, sequence: ++this.buttonSequence, simulated: !link } });
+    return true;
+  };
   private programTarget(moduleId: string, scriptId?: string) {
     const m = this.board.find(item => item.id === moduleId);
     if (m?.kind !== 'program') return;
@@ -228,7 +247,7 @@ export class Controller {
     this.simulator.hold();
     const commands = this.simulator.neutral(this.board);
     const data = link || this.state.fault ? this.state.data : this.simulator.read(this.board, commands, 0);
-    this.apply({ commands, data, ...this.engine.snapshot(), armed: false, stop: stop || latch });
+    this.apply({ commands, data, ...this.engine.snapshot(), armed: false, stop: stop || latch, lastButton: undefined });
     if (link && armed) {
       try { link.send(drivePacket(this.board, {}, true)); }
       catch { this.disconnect('Команда остановки не доставлена.'); }
@@ -236,7 +255,7 @@ export class Controller {
   };
   release = () => { if (this.state.stop && !this.state.fault) this.apply({ stop: false, commands: this.simulator.neutral(this.board) }); };
   arm = () => {
-    if (this.state.link?.canWrite && !this.state.stop && !this.editing && Date.now() - this.lastPacket <= 700) {
+    if (this.state.link?.canWrite && !this.state.stop && !this.editing && Date.now() - this.lastPacket <= commandFreshnessMs) {
       this.apply({ armed: true, commands: this.simulator.neutral(this.board) });
     }
   };
@@ -261,7 +280,7 @@ export class Controller {
     }
     const data = fault ? { encoders: {}, sensors: {}, rpm: {} } : this.simulator.read(this.board, {}, 0);
     this.apply({ link: undefined, data, history: {}, commands: this.simulator.neutral(this.board), ...this.engine.snapshot(),
-      armed: false, fault, stop: !!fault || this.state.stop });
+      armed: false, fault, stop: !!fault || this.state.stop, lastButton: undefined });
     link?.close();
     this.reset();
   };

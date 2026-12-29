@@ -19,7 +19,7 @@ interface GridProps {
   board: Board;
   gap: number;
   editing: boolean;
-  onConfigure: (module: Module, programId?: string) => void;
+  onConfigure: (module: Module, buttonId?: string) => void;
   arrangement?: Arrangement;
   onArrange: (layout: Arrangement) => void;
   onLayoutSize: (size: Bounds) => void;
@@ -300,7 +300,7 @@ export function ModuleGrid({ section, board, gap, editing, arrangement, onArrang
       }
       const edit = {
         held, configure: () => onConfigure(m),
-        configureProgram: m.kind === 'program' ? (id: string) => onConfigure(m, id) : undefined,
+        configureButton: m.kind === 'buttons' ? (id: string) => onConfigure(m, id) : undefined,
       };
       return <Tile key={key} id={m.id} box={held ? box : preview.boxes[i]!} scale={scale} viewport={viewport}
         animate={animate} edit={edit}

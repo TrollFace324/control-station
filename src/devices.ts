@@ -90,6 +90,7 @@ export function meterOutput(d: ReadingDevice): Meter {
 }
 export function deviceModules(board: Board, id: string) {
   return board.filter(m => {
+    if (m.kind === 'buttons') return false;
     if (m.kind === 'program') return m.programs.some(script => programReferences(script.blocks, id));
     if (m.kind === 'servo') return m.deviceIds.includes(id);
     if (isMotors(m)) return m.motors.some(x => x.deviceId === id);
@@ -149,6 +150,7 @@ function projectBoard(board: Board, devices: Device[], previous: Device[] = devi
   };
   const mismatch = () => { throw new Error('Тип устройства не подходит модулю.'); };
   return board.map((m): Module => {
+    if (m.kind === 'buttons') return m;
     if (m.kind === 'servo') {
       if (!m.deviceIds.every(id => isServo(resolve(id)))) return mismatch();
       return m;
@@ -248,7 +250,7 @@ export function disconnectDevice(panel: Workspace, id: string): Workspace {
     } else if (m.kind === 'program') {
       const programs = m.programs.map(script => ({ ...script, blocks: detachDevice(script.blocks, id) }));
       kept.push({ ...m, programs });
-    } else if (m.deviceId !== id) kept.push(m);
+    } else if (m.kind === 'buttons' || m.deviceId !== id) kept.push(m);
   }
   return removeEmptyCards({ ...panel, devices, modules: projectBoard(kept, devices) });
 }
@@ -297,7 +299,7 @@ export function withDevices(panel: Workspace, demo = false): Workspace {
     facing: video.facing, refresh: video.refresh } as CameraDevice)]));
   let infoIndex = 0;
   const modules = panel.modules.map((m): Module => {
-    if (m.kind === 'program' || m.kind === 'servo') return m;
+    if (m.kind === 'buttons' || m.kind === 'program' || m.kind === 'servo') return m;
     if (isMotors(m)) return { ...m, motors: m.motors.map(item => ({ ...item,
       deviceId: devices.find(d => isDrive(d) && d.port === item.port)!.id })) };
     if (m.kind === 'sensors') return { ...m, meters: m.meters.map(item => ({ ...item, deviceId: reading(item).id })) };

@@ -12,7 +12,7 @@ import { AlertCircle, LayoutDashboard, Lock, Plus, Unlock, X } from 'lucide-reac
 import { isMotors, type Field, type Kind, type Module } from './src/model';
 import { closedEditor, editorReducer } from './src/history';
 import { Controller } from './src/controller';
-import { readStation } from './src/profile';
+import { openStation } from './src/profile';
 import { outputForDevice, suggestDevice, withDevices, type Device } from './src/devices';
 import { DeviceList } from './src/components/DeviceList';
 import { useDemoLink } from './src/components/RobotLink';
@@ -30,7 +30,7 @@ import { MapPanel } from './src/components/MapPanel';
 import { MotorPanel } from './src/components/MotorPanel';
 import { motorCounts, motorGrid } from './src/motorLayout';
 import { ServoPanel } from './src/components/ServoPanel';
-import { ProgramPanel } from './src/components/ProgramPanel';
+import { CommandPanel } from './src/components/CommandPanel';
 import { SensorPanel } from './src/components/SensorPanel';
 import { Settings } from './src/components/Editor';
 import { Gallery, ModulePicker } from './src/components/ModuleGallery';
@@ -48,7 +48,7 @@ const legacyKey = 'control-station/board/v1';
 const lastTab = 'control-station/lastSection';
 const demoStation = () => withDevices(defaultWorkspace(), true);
 type Popup = 'layout' | 'gallery' | 'source' | 'profile' | 'none' | 'sections' | 'modules' | 'new' | 'change'
-  | { settings: Module; adding: boolean; programId?: string; encoders?: boolean } | { expanded: string } | { device: Device; fromGallery?: Kind };
+  | { settings: Module; adding: boolean; buttonId?: string; encoders?: boolean } | { expanded: string } | { device: Device; fromGallery?: Kind };
 
 export default function App() {
   const [fonts, fontError] = useFonts({ Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold });
@@ -58,7 +58,7 @@ export default function App() {
     AsyncStorage.multiGet([key, legacyKey, lastTab]).then(entries => {
       const storage = Object.fromEntries(entries);
       const saved = storage[key] ?? storage[legacyKey];
-      const loaded = saved == null ? (bundled.modules == null ? demoStation() : readStation(bundled)) : readStation(JSON.parse(saved));
+      const loaded = saved == null ? (bundled.modules == null ? demoStation() : openStation(bundled)) : openStation(saved);
       setPanel(selectSection(loaded, storage[lastTab] ?? loaded.active));
     }).catch(() => {
       setPanel(demoStation());
@@ -122,7 +122,7 @@ function Station({ initial, warning }: { initial: Workspace; warning: string }) 
   };
   const expandedId = typeof popup === 'object' && 'expanded' in popup ? popup.expanded : null;
   const expanded = shown.find(m => m.id === expandedId);
-  const programDialogWidth = expanded?.kind === 'program' && expanded.programs.length > 6 ? 1060 : 630;
+  const buttonDialogWidth = expanded?.kind === 'buttons' && expanded.buttons.length > 6 ? 900 : 630;
   const expandedWidth = Math.min(664, screen.width - (screen.width < 600 ? 42 : 86));
   const expandedHeight = Math.min(560, Math.max(210, screen.height - (screen.width < 600 ? 202 : 258)));
   const expandedControls = expanded && (isMotors(expanded) || expanded.kind === 'servo') ? motorCounts(expanded) : null;
@@ -188,7 +188,7 @@ function Station({ initial, warning }: { initial: Workspace; warning: string }) 
     if (!draft || saving) return;
     setSaving(true);
     try {
-      const validated = readStation(draft);
+      const validated = openStation(draft);
       await AsyncStorage.multiSet([[key, JSON.stringify(validated)], [lastTab, validated.active]]);
       setSaved(validated);
       controller.changeMode(false, validated.modules, validated.devices);
@@ -250,8 +250,9 @@ function Station({ initial, warning }: { initial: Workspace; warning: string }) 
       linked={edit ? m.linked : !!state.linked[m.id]} locked={disabled} {...driveActions.get(m.id)!} />;
     if (m.kind === 'servo') return <ServoPanel {...common} expand={enlarge} module={m} height={height} scale={scale} devices={panel.devices ?? []}
       state={state} locked={disabled || !!state.link} set={(id, value) => controller.setServo(id, value)} />;
-    if (m.kind === 'program') return <ProgramPanel {...common} module={m} height={height} devices={panel.devices ?? []}
-      controller={controller} runs={state.programs} owners={state.owners} locked={disabled || !!state.link} full={full} expand={expand} />;
+    if (m.kind === 'buttons') return <CommandPanel {...common} module={m} height={height} full={full}
+      expand={expandControls} locked={disabled} send={controller.sendButton} />;
+    if (m.kind === 'program') return null; // Legacy cards are converted when opening a profile.
     if (m.kind === 'sensors') return <SensorPanel {...common} module={m} height={height} values={readings} history={state.history}
       onDetail={() => { if (!controller.programActive) controller.halt(); }} stop={controller.programActive ? stopFromDialog : undefined} />;
     if (m.kind === 'field') return <MapPanel {...common} module={m} full={full} expand={full ? close : () => expand(m.id)}
@@ -304,7 +305,7 @@ function Station({ initial, warning }: { initial: Workspace; warning: string }) 
       {!connecting && <ModuleGrid section={current.id} board={shown} gap={gap} editing={editing}
         arrangement={arrangement} onLayoutSize={setCanvas}
         onArrange={layout => { if (draft) update(setArrangement(draft, orientation, layout)); }}
-        onConfigure={(m, programId) => setPopup({ settings: m, adding: false, programId })}
+        onConfigure={(m, buttonId) => setPopup({ settings: m, adding: false, buttonId })}
         onReorder={(from, to) => { if (draft) update(reorderCards(draft, from, to, orientation)); }}
         renderModule={cardContent}>
         <View style={[ui.center, ui.grow, { gap: 14, paddingHorizontal: 10 }]}>
@@ -350,15 +351,15 @@ function Station({ initial, warning }: { initial: Workspace; warning: string }) 
         setPopup({ device: suggestDevice(draft.devices ?? [], kind), fromGallery });
       }}
       reuse={module => update(putModule(draft, module))} add={m => setPopup({ settings: m, adding: true })} />}
-    {draft && typeof popup === 'object' && 'settings' in popup && <Settings panel={draft} initial={popup.settings} adding={popup.adding} programId={popup.programId} encoders={popup.encoders}
+    {draft && typeof popup === 'object' && 'settings' in popup && <Settings panel={draft} initial={popup.settings} adding={popup.adding} buttonId={popup.buttonId} encoders={popup.encoders}
       close={close} remove={() => update(removeCard(draft, popup.settings.id))} save={(next, target) => update(putModule(draft, next, target, orientation))} />}
-    {expanded && (expanded.kind === 'program' ? <Dialog compactBody width={programDialogWidth} title={expanded.title} onClose={close}
+    {expanded && (expanded.kind === 'buttons' ? <Dialog compactBody width={buttonDialogWidth} title={expanded.title} onClose={close}
       footer={<>
         <Button title="СТОП" tone="danger" onPress={stopFromDialog} />
         <View style={ui.grow} />
         <Button title="Готово" onPress={close} />
       </>}>
-      {cardContent(expanded, Math.min(programDialogWidth - 46, screen.width - (screen.width < 600 ? 42 : 86)),
+      {cardContent(expanded, Math.min(buttonDialogWidth - 46, screen.width - (screen.width < 600 ? 42 : 86)),
         screen.height - 146, 1, undefined, true)}
     </Dialog> : expanded.kind === 'field' || expanded.kind === 'camera' ? <Dialog full title={expanded.title} onClose={close}>
       {cardContent(expanded, screen.width - 44, screen.height - 76, 1, undefined, true)}

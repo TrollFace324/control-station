@@ -198,10 +198,11 @@ export function Row({ children }: PropsWithChildren) {
 export function Dot({ color = c.green, size = 8 }: { color?: string; size?: number }) {
   return <View style={{ width: size, height: size, backgroundColor: color, borderRadius: size }} />;
 }
-export function Dialog({ children, title, onClose, footer, width = 620, full = false, header, scrollEnabled = true, compactBody, contentKey, scrollRef, onScroll }: PropsWithChildren<{
+export function Dialog({ children, title, onClose, footer, width = 620, full = false, header, scrollEnabled = true, compactBody, contentKey, scrollRef, onScroll, keyboardDismissMode = 'on-drag' }: PropsWithChildren<{
   title: string; onClose: () => void; footer?: ReactNode; width?: number; full?: boolean; header?: ReactNode;
   scrollEnabled?: boolean; compactBody?: boolean; contentKey?: string; scrollRef?: React.Ref<React.ComponentRef<typeof ScrollView>>;
   onScroll?: React.ComponentProps<typeof ScrollView>['onScroll'];
+  keyboardDismissMode?: React.ComponentProps<typeof ScrollView>['keyboardDismissMode'];
 }>) {
   const { width: w, height: h } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -226,7 +227,7 @@ export function Dialog({ children, title, onClose, footer, width = 620, full = f
           <IconButton icon={X} label="Закрыть" onPress={onClose} filled />
         </View>}
         {full ? <View style={ui.grow}>{children}</View> :
-          <ScrollView ref={scrollRef} key={contentKey} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" scrollEnabled={scrollEnabled}
+          <ScrollView ref={scrollRef} key={contentKey} keyboardShouldPersistTaps="handled" keyboardDismissMode={keyboardDismissMode} scrollEnabled={scrollEnabled}
             onScroll={onScroll} scrollEventThrottle={onScroll ? 16 : undefined}
             indicatorStyle="white" scrollIndicatorInsets={{ top: 5, right: 3, bottom: 5 }}
             contentContainerStyle={{ paddingHorizontal: pad, paddingVertical: short ? 11 : compactBody ? 16 : pad,

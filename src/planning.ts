@@ -1,4 +1,5 @@
 import { isMotors, type Board, type Module } from './model';
+import { buttonSize } from './buttonLayout';
 import { motorCounts, motorSize } from './motorLayout';
 import { split, sum, type Arrangement, type Axis, type Plan } from './tiling';
 
@@ -28,6 +29,11 @@ export function cardSize(m: Module) {
   let height = 170, normal = 3, width = 286, ratio = 1.5;
   if (m.kind === 'field') { height = 303; normal = 4; width = 295; ratio = 1.3; }
   if (m.kind === 'camera') { width = 294; ratio = 1.85; }
+  if (m.kind === 'buttons') {
+    ({ width, height } = buttonSize(m.buttons.length));
+    normal = Math.max(2, Math.ceil(height / 78));
+    ratio = width / height;
+  }
   if (m.kind === 'program') {
     const count = m.programs.length;
     ({ width, height } = programSize(count, Math.max(1, Math.round(Math.sqrt(count / 6)))));
@@ -53,6 +59,7 @@ export function cardSize(m: Module) {
     ratio = 340 / height;
   }
   return { rows: Math.max(1, normal + grow), width, height, ratio, programCount: m.kind === 'program' ? m.programs.length : undefined,
+    buttonCount: m.kind === 'buttons' ? m.buttons.length : undefined,
     controls: controls?.vertical ? controls : undefined };
 }
 

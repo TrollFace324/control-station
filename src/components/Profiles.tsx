@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react';
 import { Platform, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Check, Copy, Download, FileJson, FolderOpen, Layers, Plug, PanelsTopLeft } from 'lucide-react-native';
-import { exportProfile, readProfile } from '../profile';
-import { withDevices } from '../devices';
+import { exportProfile, openStation } from '../profile';
 import { Button, c, Dialog, Segments, ui } from '../ui';
 
 import type { Workspace } from '../sections';
@@ -45,7 +44,7 @@ export function Profiles({ panel, close, load }: { panel: Workspace; close: () =
     setJson(value);
     reset();
     if (!value) return;
-    try { setPending(withDevices(readProfile(value))); }
+    try { setPending(openStation(value)); }
     catch (e) { setFailure(e instanceof Error ? e.message : 'Ошибка импорта.'); }
   };
   const upload = () => {
@@ -83,7 +82,7 @@ export function Profiles({ panel, close, load }: { panel: Workspace; close: () =
       onChange={v => { setMode(v); reset(); setJson(''); }} />
     {mode === 'out' ? <>
       <Contents panel={panel} />
-      <Text style={ui.small}>В файл войдут настройки устройств, модули, программы, раскладка и стартовые позиции. Текущие показания и ход выполнения программ сохраняются только на время сеанса.</Text>
+      <Text style={ui.small}>В файл войдут настройки устройств, модули, кнопки с их ID, раскладка и стартовые позиции. Текущие показания не сохраняются.</Text>
       {(panel.modules.some(m => m.kind === 'camera' && m.url) || panel.devices?.some(d => d.kind === 'camera' && d.url)) &&
         <Text style={[ui.small, { color: c.accent }]}>В настройках есть адрес камеры. Проверьте его перед передачей файла.</Text>}
 
