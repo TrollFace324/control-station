@@ -30,45 +30,48 @@ export function toolbarLayout(width: number, mode: 'drive' | 'edit' | 'devices',
     stopWidth, sourceWidth, modesWidth, sectionsWidth };
 }
 
-function sectionTools(width: number, count: number, longNames: boolean, compact: boolean) {
-  const tuckPencil = compact || width < 298;
-  const tool = compact || width < 316 ? 32 : width < 448 ? 36 : 40;
-  const gap = compact || width < 316 ? 4 : 6;
-  const actionGap = 4;
-  const fixed = (tuckPencil ? 0 : tool + tabGap) + tabGap + actionGap + gap;
-
-  // Give up to seven tabs priority over text on the editor buttons.
-  const preferred = Math.max(218, Math.min(7, count) * (longNames ? 84 : 60));
-  const budget = width - fixed - preferred;
-  const label = { module: 96, section: 88, full: 158, transfer: 140 };
-  const moduleTitle = budget >= label.module + tool * 2;
-  const addTitle = budget >= label.module + label.section + tool;
-  const fullTitle = budget >= label.full + label.section + tool;
-  const profileTitle = budget >= label.full + label.section + label.transfer;
-  const addWidth = addTitle ? label.section : tool;
-  const profileWidth = profileTitle ? label.transfer : tool;
-  const moduleWidth = fullTitle ? label.full : moduleTitle ? label.module : tool + 4;
-  const room = width - fixed - addWidth - profileWidth - moduleWidth;
-  return { tuckPencil, tool, gap, actionGap, addTitle, profileTitle, moduleTitle, fullTitle,
-    addWidth, profileWidth, moduleWidth, room };
+// The editor always has one section picker. Keep enough room for the name
+// before expanding the module button and then the transfer button.
+export function editorSectionLayout(width: number) {
+  const icon = 44, shortModule = 96, fullModule = 158, transfer = 150;
+  const gap = width < 350 ? 6 : 8;
+  const room = width - 2 * gap;
+  const moduleTitle = room >= 216 + shortModule + icon;
+  const fullTitle = room >= 264 + fullModule + icon;
+  const profileTitle = room >= 300 + fullModule + transfer;
+  const moduleWidth = fullTitle ? fullModule : moduleTitle ? shortModule : icon;
+  const profileWidth = profileTitle ? transfer : icon;
+  const triggerWidth = room - moduleWidth - profileWidth;
+  return { triggerWidth, profileWidth, moduleWidth, gap, profileTitle, moduleTitle, fullTitle };
 }
 
-export function sectionLayout(width: number, editing: boolean, count: number, longNames: boolean) {
-  let tools = sectionTools(width, count, longNames, false);
-  const room = editing ? tools.room : width;
-  const unit = longNames && count > 2 ? 84 : room < 240 ? 52 : 60;
-  // Decide before reserving either arrow. They must not cause their own overflow.
-  const overflow = count > 1 && count * unit > room;
-  const arrows = editing && overflow;
-  if (arrows && room < 2 * unit + 2 * (tools.tool + tabGap)) {
-    tools = sectionTools(width, count, longNames, true);
-  }
-  const tabRoom = arrows ? tools.room - 2 * (tools.tool + tabGap) : room;
-  // Keep a pair of neighbouring tabs for drag-and-drop on portrait tablets.
-  const pair = Math.min(2, Math.floor(tabRoom / 52));
-  const slots = Math.floor(tabRoom / (longNames ? 80 : 64));
-  const take = overflow ? Math.min(count - 1, Math.max(1, pair, slots)) : count;
-  return { ...tools, overflow, arrows, tabRoom, take };
+export type SectionAnchor = { x: number; y: number; width: number; height: number };
+
+// Keep the command bar outside the scrolling area and avoid half rows when
+// the window is too short for five touch targets.
+export function sectionMenuLayout(anchor: SectionAnchor, screen: { width: number; height: number },
+  safe: { left: number; right: number; top: number; bottom: number }, count: number) {
+  const leftEdge = safe.left + 8;
+  const rightEdge = screen.width - safe.right - 8;
+  const width = Math.min(Math.max(464, anchor.width), rightEdge - leftEdge);
+  const left = Math.max(leftEdge, Math.min(anchor.x, rightEdge - width));
+  const bottom = screen.height - safe.bottom - 8;
+  const below = anchor.y + anchor.height + 6;
+  const twoLines = width < 410 && bottom - below >= 340;
+  const iconsOnly = width < 410 && !twoLines;
+  const actionHeight = twoLines || iconsOnly ? 44 : 56;
+  const footer = (twoLines ? actionHeight * 2 + 6 : actionHeight) + 17;
+  const chrome = footer + 14; // Two borders and six points of list padding on each side.
+  const top = Math.max(safe.top + 4, Math.min(below, bottom - chrome - 44));
+  const room = bottom - top - chrome;
+  const rows = Math.max(1, Math.min(count, 5, Math.floor(room / 44)));
+  const rowHeight = Math.max(44, Math.min(54, Math.floor(room / rows)));
+  return { left, top, width, rowHeight, rows, actionHeight, twoLines, iconsOnly };
+}
+
+export function sectionMenuOffset(index: number, count: number, rows: number, rowHeight: number, offset = 0) {
+  const start = Math.round(offset / rowHeight);
+  return Math.max(0, Math.min(count - rows, index, Math.max(start, index - rows + 1))) * rowHeight;
 }
 
 // Group measured, whole drive tabs into viewport-sized pages. Give each
@@ -108,34 +111,6 @@ export function sectionPages(viewport: number, measured: readonly number[]) {
     }
   }
   return slots;
-}
-
-// Scrolling the strip is local UI state. Only a selection, reflow or explicit
-// reveal from the list should bring a hidden active tab back into view.
-export function revealSectionStart(start: number, index: number, take: number, count: number) {
-  return Math.max(0, index - take + 1, Math.min(start, index, count - take));
-}
-
-export type SectionDrag = { from: number; to: number; start: number; edge: -1 | 0 | 1 };
-
-// Work in the stationary viewport. An arrow is an extension of the last
-// visible slot, not a drop target one tab beyond it.
-export function sectionDragAt(x: number, start: number, take: number, count: number, stride: number, from: number): SectionDrag {
-  const width = take * stride - tabGap;
-  // The whole arrow is a hot zone. Extend it slightly into the strip,
-  // leaving most of the outer tab available for a normal, unhurried drop.
-  const band = Math.min(20, stride * 0.15);
-  const edge = x < band && start > 0 ? -1 : x > width - band && start + take < count ? 1 : 0;
-  const slot = Math.max(0, Math.min(take - 1, Math.floor(x / stride)));
-  return { from, to: start + slot, start, edge };
-}
-
-// Index of the original section that occupies this slot during a move.
-export function sectionAtSlot(slot: number, from: number, to: number) {
-  if (slot === to) return from;
-  if (slot >= from && slot < to) return slot + 1;
-  if (slot <= from && slot > to) return slot - 1;
-  return slot;
 }
 
 export function sectionPageOffset(offset: number, from: number, viewport: number, last: number) {

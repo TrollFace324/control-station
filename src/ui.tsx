@@ -62,9 +62,9 @@ export function portTag(port: string, width: number) {
   return chars.slice(0, head).join('') + '…' + chars.slice(head + 1 - limit).join('');
 }
 
-export function Action({ children, label, hint, tooltip, onPress, onLongPress, onPressOut, style, disabled, selected, testID, hitSlop }: PropsWithChildren<{
+export function Action({ children, label, hint, tooltip, onPress, onLongPress, onPressOut, style, disabled, selected, expanded, testID, hitSlop }: PropsWithChildren<{
   onPress: () => void; onLongPress?: () => void; onPressOut?: () => void; label: string; style?: StyleProp<ViewStyle>; disabled?: boolean;
-  selected?: boolean; testID?: string; hitSlop?: number; hint?: string; tooltip?: string;
+  selected?: boolean; expanded?: boolean; testID?: string; hitSlop?: number; hint?: string; tooltip?: string;
 }>) {
   // React Native Web doesn't forward HTML title. Keep the same accessible name
   // on touch devices and add a native pointer hint for icon-only actions.
@@ -72,7 +72,7 @@ export function Action({ children, label, hint, tooltip, onPress, onLongPress, o
     if (Platform.OS === 'web' && view && tooltip) (view as unknown as HTMLElement).title = tooltip;
   }, [tooltip]);
   return <Pressable ref={Platform.OS === 'web' && tooltip ? titleRef : undefined} testID={testID} hitSlop={hitSlop} accessibilityLabel={label} accessibilityHint={hint} accessibilityRole="button"
-    accessibilityState={{ disabled, selected }} aria-disabled={disabled} aria-selected={selected} aria-pressed={selected} disabled={disabled}
+    accessibilityState={{ disabled, selected, expanded }} aria-disabled={disabled} aria-selected={selected} aria-pressed={selected} disabled={disabled}
     onPress={onPress} onLongPress={onLongPress} onPressOut={onPressOut}
     style={state => [style, state.pressed && { opacity: 0.76, transform: [{ scale: 0.985 }] }, disabled && { opacity: 0.48 }]}>
     {children}

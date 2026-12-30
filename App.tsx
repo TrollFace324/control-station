@@ -17,7 +17,7 @@ import { outputForDevice, suggestDevice, withDevices, type Device } from './src/
 import { DeviceList } from './src/components/DeviceList';
 import { useDemoLink } from './src/components/RobotLink';
 import { DeviceDialog } from './src/components/DeviceDialog';
-import { currentSection, defaultWorkspace, putModule, removeCard, reorderCards, reorderSections, screenBoard, selectSection, setArrangement, type Workspace } from './src/sections';
+import { currentSection, defaultWorkspace, putModule, removeCard, removeSection, reorderCards, reorderSections, screenBoard, selectSection, setArrangement, type Workspace } from './src/sections';
 import { SectionBar, SectionEditor, SectionList } from './src/components/Sections';
 import bundled from './panel.json';
 import { valuesOf } from './src/simulation';
@@ -47,7 +47,8 @@ const key = 'control-station/board/v2';
 const legacyKey = 'control-station/board/v1';
 const lastTab = 'control-station/lastSection';
 const demoStation = () => withDevices(defaultWorkspace(), true);
-type Popup = 'layout' | 'gallery' | 'source' | 'profile' | 'none' | 'sections' | 'modules' | 'new' | 'change'
+type Popup = 'layout' | 'gallery' | 'source' | 'profile' | 'none' | 'sections' | 'modules'
+  | { sectionId: string; creating: boolean }
   | { settings: Module; adding: boolean; buttonId?: string; encoders?: boolean } | { expanded: string } | { device: Device; fromGallery?: Kind };
 
 export default function App() {
@@ -132,7 +133,12 @@ function Station({ initial, warning }: { initial: Workspace; warning: string }) 
   const driving = !editing && controller.hasMotion();
   const stopFromDialog = () => { controller.halt(true); close(); };
   const update = useCallback((panel: Workspace) => { dispatch({ type: 'change', panel }); setMessage(''); close(); }, [close]);
-  // Keep the overflow list open for consecutive moves. A drop is one edit.
+  // Keep the menu open for consecutive edits. A drop is one history entry.
+  const deleteSection = useCallback((id: string) => {
+    if (!draft || saving) return;
+    dispatch({ type: 'change', panel: removeSection(draft, id) });
+    setMessage('');
+  }, [draft, saving]);
   const moveSection = useMemo(() => draft && !saving ? (from: string, to: string) => {
     const index = (id: string) => draft.sections.findIndex(section => section.id === id);
     dispatch({ type: 'change', panel: reorderSections(draft, index(from), index(to)) });
@@ -274,12 +280,13 @@ function Station({ initial, warning }: { initial: Workspace; warning: string }) 
     return <>
       <TopBar state={state} edit={editing} devices={connecting} width={width} start={start} save={save} cancel={cancel} saving={saving}
         deviceHeader={deviceHeader}
-        openSections={panel.sections.length > 1 ? () => openSectionDialog('sections') : undefined}
+        openSections={editing || panel.sections.length > 1 ? () => openSectionDialog('sections') : undefined}
         undo={past.length ? () => reverse('undo') : undefined}
         redo={future.length ? () => reverse('redo') : undefined}
         openLink={robotLinksEnabled ? openSource : undefined} stop={() => controller.halt(true)}>
         {space => <SectionBar panel={panel} width={space} editing={editing} onSelect={choose} tabRequest={tabRequest}
-          onMove={moveSection} open={openSectionDialog} />}
+          onMove={moveSection} onDelete={deleteSection} menuOpen={editing && popup === 'sections'}
+          open={openSectionDialog} close={close} />}
       </TopBar>
       {!!message && !state.stop && <View style={[ui.row, { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5, marginTop: 8, backgroundColor: c.redBg }]}>
         <AlertCircle size={19} color={c.red} />
@@ -335,12 +342,13 @@ function Station({ initial, warning }: { initial: Workspace; warning: string }) 
         showDevices(false);
         setPopup(settings ? { settings, adding: true } : 'gallery');
       }} />}
-    {popup === 'sections' && <SectionList panel={panel} select={id => { revealTab(); choose(id); }} close={close}
-      onMove={moveSection} stop={driving ? stopFromDialog : undefined} />}
+    {!editing && popup === 'sections' && <SectionList panel={panel} select={id => { revealTab(); choose(id); }}
+      close={close} stop={driving ? stopFromDialog : undefined} />}
     {popup === 'modules' && <ModulePicker board={shown} devices={panel.devices ?? []} close={close}
       action={editing ? 'Настроить' : 'Развернуть'} stop={driving ? stopFromDialog : undefined}
       choose={m => setPopup(editing ? { settings: m, adding: false } : { expanded: m.id })} />}
-    {draft && (popup === 'new' || popup === 'change') && <SectionEditor panel={draft} creating={popup === 'new'} save={update} close={close} />}
+    {draft && typeof popup === 'object' && 'sectionId' in popup && <SectionEditor panel={draft}
+      sectionId={popup.sectionId} creating={popup.creating} save={update} close={close} />}
     {draft && popup === 'layout' && <LayoutEditor key={orientation} board={shown} viewport={canvas} orientation={orientation}
       section={current.title} current={arrangement} close={close}
       save={layout => update(setArrangement(draft, orientation, layout))} />}

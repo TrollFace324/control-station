@@ -5,13 +5,13 @@ const { arrange, resizeEdges, resizePlan, previewMove, dropIndex, dropInsets, dr
 const { slotOrder, dockPlan, validPlan, split } = require('../.check/test-lib/tiling');
 const { closedEditor, editorReducer } = require('../.check/test-lib/history');
 const {
-  toolbarLayout, sectionLayout, revealSectionStart, sectionPages, sectionPageOffset, wheelSectionOffset, tabGap,
-  sectionDragAt, sectionAtSlot, inlineDeviceWidth, inlineToolbarWidth,
+  toolbarLayout, editorSectionLayout, sectionMenuLayout, sectionMenuOffset, sectionPages, sectionPageOffset, wheelSectionOffset,
+  inlineDeviceWidth, inlineToolbarWidth,
 } = require('../.check/test-lib/toolbar');
 const { readWorkspace, exportProfile, readProfile } = require('../.check/test-lib/profile');
 const {
   currentSection, defaultWorkspace, selectSection, setArrangement, putModule,
-  screenBoard, putSection, removeCard, reorderCards,
+  screenBoard, putSection, removeCard, reorderCards, blankSection, saveMenuSection, removeSection, reorderSections,
 } = require('../.check/test-lib/sections');
 
 const close = (x, y) => assert.ok(Math.abs(x - y) < 1e-5, x + ' ≉ ' + y);
@@ -23,34 +23,91 @@ const manual = () => {
   return resizePlan(base, [base.cuts[0].key], 76, 0);
 };
 
-test('dragging over editor arrows advances the viewport one slot at a time and stops at both ends', () => {
-  for (const take of [1, 2, 3, 7]) {
-    const count = 19, stride = 91.25;
-    const position = (x, start) => sectionDragAt(x, start, take, count, stride, 0);
-    const right = take * stride + 20;
-    assert.equal(position(-20, 0).edge, 0);
-    for (let start = 0; start <= count - take; start++) {
-      const last = start + take - 1;
-      assert.deepEqual(position(right, start), { from: 0, to: last, start, edge: last === count - 1 ? 0 : 1 });
-      assert.deepEqual(position(-20, start), { from: 0, to: start, start, edge: start ? -1 : 0 });
-      assert.equal(position(6, start).edge, position(-20, start).edge);
-      assert.equal(position(take * stride - 6, start).edge, position(right, start).edge);
-      assert.equal(position(stride * 0.19, start).edge, 0);
-      assert.equal(position((take - 0.19) * stride, start).edge, 0);
-      for (let slot = 0; slot < take; slot++) {
-        assert.deepEqual(position((slot + 0.5) * stride, start), { from: 0, to: start + slot, start, edge: 0 });
+test('the editor picker and two tools fit the toolbar at all widths, including half pixels', () => {
+  for (let width = 296; width <= 1750; width += 0.5) {
+    const { sectionsWidth } = toolbarLayout(width, 'edit');
+    const tools = editorSectionLayout(sectionsWidth);
+    const { triggerWidth, profileWidth, moduleWidth, gap } = tools;
+    assert.equal(triggerWidth + profileWidth + moduleWidth + 2 * gap, sectionsWidth);
+    assert.ok(triggerWidth >= 128 && gap >= 6);
+    assert.ok(profileWidth >= 44 && moduleWidth >= 44);
+    if (width >= inlineToolbarWidth) assert.ok(triggerWidth >= 200);
+  }
+});
+
+test('the editor expands module labels before transfer and retains space for the section name', () => {
+  const stages = new Set();
+  for (let width = 228; width <= 1100; width++) {
+    const { triggerWidth, profileWidth, moduleWidth, moduleTitle, fullTitle, profileTitle } = editorSectionLayout(width);
+    if (profileTitle) assert.ok(fullTitle && triggerWidth >= 300 && profileWidth >= 146);
+    if (fullTitle) assert.ok(moduleTitle && triggerWidth >= 260 && moduleWidth >= 154);
+    if (moduleTitle) assert.ok(triggerWidth >= 210 && moduleWidth >= 92);
+    if (!moduleTitle) assert.equal(moduleWidth, 44);
+    if (!profileTitle) assert.equal(profileWidth, 44);
+    stages.add([moduleTitle, fullTitle, profileTitle].map(Number).join(''));
+  }
+  assert.deepEqual([...stages], ['000', '100', '110', '111']);
+});
+
+test('the dropdown fits the safe area with a separate footer and up to five whole rows', () => {
+  for (const [width, height] of [[320, 568], [390, 844], [568, 320], [768, 1024], [1024, 768], [1194, 834], [1440, 900]]) {
+    const safe = { left: 0, right: 0, top: 24, bottom: 20 };
+    const bar = toolbarLayout(width - 32, 'edit');
+    const picker = editorSectionLayout(bar.sectionsWidth);
+    const anchor = { x: 16 + (bar.inline ? bar.modesWidth + bar.gap : 0), y: safe.top + (bar.inline ? 12 : 56),
+      width: picker.triggerWidth, height: 40 };
+    for (const count of [1, 2, 4, 5, 6, 32, 500]) {
+      const m = sectionMenuLayout(anchor, { width, height }, safe, count);
+      assert.ok(m.left >= safe.left + 8 && m.left + m.width <= width - safe.right - 8);
+      assert.ok(m.top >= anchor.y + anchor.height && m.rowHeight >= 44 && m.actionHeight >= 44);
+      const end = m.top + 14 + m.rows * m.rowHeight + 17 + (m.twoLines ? 6 + 2 * m.actionHeight : m.actionHeight);
+      assert.ok(end <= height - safe.bottom - 8);
+      assert.ok(m.rows > 0 && m.rows <= 5 && m.rows <= count);
+      if (height >= 568) assert.equal(m.rows, Math.min(5, count));
+    }
+  }
+});
+
+test('scrolling to a section moves only as far as necessary and aligns to whole rows', () => {
+  for (const count of [1, 5, 6, 13, 30]) {
+    const visible = Math.min(count, 5);
+    for (let i = 0; i < count; i++) for (let offset = 0; offset < count * 54; offset += 7) {
+      const next = sectionMenuOffset(i, count, visible, 54, offset);
+      assert.equal(next % 54, 0);
+      assert.ok(next >= 0 && next <= (count - visible) * 54);
+      assert.ok(next <= i * 54 && next + visible * 54 >= (i + 1) * 54);
+      if (i * 54 >= offset && (i + 1) * 54 <= offset + visible * 54) {
+        assert.equal(next, Math.min(count - visible, Math.round(offset / 54)) * 54);
       }
     }
   }
 });
 
-test('the drag preview matches a single move in the full section order, including when reversed', () => {
-  const items = Array.from({ length: 19 }, (_, i) => i);
-  for (const from of items) for (const to of items) {
-    const ordered = [...items];
-    ordered.splice(to, 0, ...ordered.splice(from, 1));
-    assert.deepEqual(items.map(i => sectionAtSlot(i, from, to)), ordered);
-  }
+test('menu actions target the highlighted section without redirecting the active screen on rename', () => {
+  const p = defaultWorkspace();
+  const target = p.sections[1];
+  const renamed = saveMenuSection(p, target.id, { ...target, title: '  Проверка карты  ' });
+  assert.equal(renamed.active, p.active);
+  assert.deepEqual(screenBoard(renamed), screenBoard(p));
+  assert.deepEqual(renamed.sections[1], { ...target, title: 'Проверка карты' });
+  assert.equal(saveMenuSection(p, target.id, { ...target, title: ' ПУЛЬТ ' }), p);
+  assert.equal(saveMenuSection(p, target.id, { ...target, title: '  ' }), p);
+  assert.equal(saveMenuSection(p, target.id, target), p);
+  const fresh = { ...blankSection(p), title: 'Датчики' };
+  assert.equal(saveMenuSection(p, 'absent', fresh), p);
+  const added = saveMenuSection(renamed, target.id, fresh);
+  assert.deepEqual(added.sections.map(s => s.id), ['main', 'map', fresh.id, 'video']);
+  assert.equal(added.active, fresh.id);
+  const moved = reorderSections(added, 1, 3);
+  assert.equal(moved.active, fresh.id);
+  assert.equal(moved.sections.at(-1).title, 'Проверка карты');
+  const removed = removeSection(moved, target.id);
+  assert.equal(removed.active, fresh.id);
+  assert.deepEqual(removed.modules, p.modules);
+  assert.equal(removeSection(removed, fresh.id).active, 'video');
+  const only = removeSection(removeSection(removed, fresh.id), 'video');
+  assert.equal(removeSection(only, only.active), only);
+  assert.deepEqual(readProfile(exportProfile(removed)), removed);
 });
 
 test('the toolbar fits between the margins and keeps the selected section reachable', () => {
@@ -73,20 +130,7 @@ test('the toolbar fits between the margins and keeps the selected section reacha
         continue;
       }
       if (!inline) assert.equal(bar.sectionsWidth + (bar.splitHistory ? history + bar.gap : 0), width);
-      for (const count of [1, 2, 3, 5, 11, 17, 25]) {
-        for (const long of [false, true]) {
-          const strip = sectionLayout(bar.sectionsWidth, mode === 'edit', count, long);
-          assert.ok(strip.take >= 1 && strip.take <= count);
-          assert.equal(strip.overflow, strip.take < count);
-          assert.equal(strip.arrows, mode === 'edit' && strip.overflow);
-          if (count <= 2) assert.equal(strip.overflow, false);
-          assert.ok(strip.tabRoom >= strip.take * 44 + (strip.take - 1) * tabGap);
-          const buttons = strip.arrows ? 2 : 0;
-          const space = mode === 'edit' ? strip.room : bar.sectionsWidth;
-          assert.equal(strip.tabRoom + buttons * (strip.tool + tabGap), space);
-          if (width >= 716 && !long && count === 3) assert.equal(strip.take, 3);
-        }
-      }
+      assert.ok(bar.sectionsWidth >= 228);
     }
   }
 });
@@ -101,31 +145,23 @@ test('the device heading and add button fit next to the mode switch on tablets',
   }
 });
 
-test('portrait and landscape tablets can reorder short tabs in a single row', () => {
-  for (const [width, count] of [[720, 3], [736, 3], [788, 4], [992, 4], [1162, 5], [1232, 5], [1318, 5]]) {
-    for (const mode of ['drive', 'edit']) {
-      const bar = toolbarLayout(width, mode);
-      assert.ok(bar.inline && !bar.splitHistory);
-      assert.equal(sectionLayout(bar.sectionsWidth, mode === 'edit', count, false).take, count);
-    }
+test('the section picker leaves tablet toolbar actions on one line in both orientations', () => {
+  for (const width of [720, 736, 788, 992, 1162, 1232, 1318]) {
+    const bar = toolbarLayout(width, 'edit');
+    assert.ok(bar.inline && !bar.splitHistory);
+    const picker = editorSectionLayout(bar.sectionsWidth);
+    assert.ok(picker.triggerWidth >= 200);
+    if (width >= 788) assert.ok(picker.moduleTitle);
+    if (width >= 1162) assert.ok(picker.fullTitle);
+    if (width >= 1318) assert.ok(picker.profileTitle);
   }
-  const portrait = toolbarLayout(788, 'edit');
-  const long = sectionLayout(portrait.sectionsWidth, true, 17, true);
-  assert.ok(long.overflow && long.take >= 2 && long.tabRoom >= long.take * 84);
 });
 
-test('editor reveal keeps the visible range still until the requested tab is outside it', () => {
-  for (const count of [1, 2, 3, 17, 48]) {
-    for (let take = 1; take <= count; take++) {
-      for (let start = 0; start <= count + 1; start++) {
-        for (let index = 0; index < count; index++) {
-          const next = revealSectionStart(start, index, take, count);
-          assert.ok(next >= 0 && next + take <= count);
-          assert.ok(index >= next && index < next + take);
-          if (start + take <= count && index >= start && index < start + take) assert.equal(next, start);
-        }
-      }
-    }
+test('drive mode can still show short tabs in a single row on tablets', () => {
+  for (const [width, count] of [[720, 3], [736, 3], [788, 4], [992, 4], [1162, 5], [1232, 5], [1318, 5]]) {
+    const bar = toolbarLayout(width, 'drive');
+    const slots = sectionPages(bar.sectionsWidth, Array(count).fill(82));
+    assert.ok(slots.every(slot => slot.page === 0));
   }
 });
 

@@ -94,6 +94,19 @@ export function putSection(panel: Workspace, section: Section, position?: number
   list.splice(position ?? (old < 0 ? list.length : old), 0, refit(panel.sections[old], { ...section, title: section.title.trim() }));
   return collect(panel, list, section.id);
 }
+
+// The highlighted row in the editor is independent of the screen being edited.
+export function saveMenuSection(panel: Workspace, selectedId: string, section: Section): Workspace {
+  const index = panel.sections.findIndex(s => s.id === selectedId);
+  if (index < 0 || titleIssue(panel, section)) return panel;
+  if (section.id !== selectedId) {
+    if (panel.sections.some(s => s.id === section.id)) return panel;
+    return putSection(panel, section, index + 1);
+  }
+  const original = panel.sections[index]!;
+  if (original.cards === section.cards && original.title === section.title.trim()) return panel;
+  return { ...putSection(panel, section), active: panel.active };
+}
 export function removeSection(panel: Workspace, id: string): Workspace {
   const index = panel.sections.findIndex(s => s.id === id);
   if (index < 0 || panel.sections.length === 1) return panel;
